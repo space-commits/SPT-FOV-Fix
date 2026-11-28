@@ -175,8 +175,8 @@ namespace FOVFix
 
             bool isAiming = __instance.HandsController != null && __instance.HandsController.IsAiming && !__instance.IsAI;
             EFTHardSettings instance = EFTHardSettings.Instance;
-            Vector2 horizontalLimit = new Vector2(-Plugin.FreeLookAngle.Value, Plugin.FreeLookAngle.Value);
-            Vector2 mouse_LOOK_VERTICAL_LIMIT = instance.MOUSE_LOOK_VERTICAL_LIMIT;
+            Vector2 horizontalLimit = new Vector2(-Plugin.FreeLookHorizontalMax.Value, Plugin.FreeLookHorizontalMax.Value);
+            Vector2 verticalLimit = new Vector2(Plugin.FreeLookVerticalMin.Value, Plugin.FreeLookVerticalMax.Value);
             if (isAiming)
             {
                 horizontalLimit *= instance.MOUSE_LOOK_LIMIT_IN_AIMING_COEF;
@@ -184,10 +184,10 @@ namespace FOVFix
             Vector3 eulerAngles = __instance.ProceduralWeaponAnimation.HandsContainer.CameraTransform.eulerAngles;
             if (eulerAngles.x >= 50f && eulerAngles.x <= 90f && __instance.MovementContext.IsSprintEnabled)
             {
-                mouse_LOOK_VERTICAL_LIMIT.y = 0f;
+                verticalLimit.y = 0f;
             }
             horizontalField.SetValue(__instance, Mathf.Clamp(_horizontal - deltaLookY, horizontalLimit.x, horizontalLimit.y));
-            verticalField.SetValue(__instance, Mathf.Clamp(_vertical + deltaLookX, mouse_LOOK_VERTICAL_LIMIT.x, mouse_LOOK_VERTICAL_LIMIT.y));
+            verticalField.SetValue(__instance, Mathf.Clamp(_vertical + deltaLookX, verticalLimit.x, verticalLimit.y));
             float x2 = (_vertical > 0f) ? (_vertical * (1f - _horizontal / horizontalLimit.y * (_horizontal / horizontalLimit.y))) : _vertical;
             if (_setResetedLookNextFrame)
             {

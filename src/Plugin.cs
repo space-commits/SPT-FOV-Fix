@@ -97,7 +97,9 @@ namespace FOVFix
         public static ConfigEntry<float> PistolCameraYOffset { get; set; }
         public static ConfigEntry<float> PistolCameraZOffset { get; set; }
 
-        public static ConfigEntry<float> FreeLookAngle { get; set; }
+        public static ConfigEntry<float> FreeLookHorizontalMax { get; set; }
+        public static ConfigEntry<float> FreeLookVerticalMin { get; set; }
+        public static ConfigEntry<float> FreeLookVerticalMax { get; set; }
 
         public static FovController FovController { get; set; }
 
@@ -172,22 +174,24 @@ namespace FOVFix
 
             EnableFovScaleFix = Config.Bind<bool>(cameraSettings, "Enable FOV Scale Fix", false, new ConfigDescription("Lower Value = More Viewmodel Distortion.", null, new ConfigurationManagerAttributes { Order = 10, IsAdvanced = true }));
             FovScale = Config.Bind<float>(cameraSettings, "FOV Scale", 1f, new ConfigDescription("Viewmodel FOV. A Value Of One Reduces The Distortion Caused By Higher FOV Settings, Significantly Reducing Issues With Laser Misallignment And Optics Recoil. Does Make Weapon Postion And Scale Look Different.", new AcceptableValueRange<float>(0f, 2f), new ConfigurationManagerAttributes { Order = 4, IsAdvanced = true }));
-            FreeLookAngle = Config.Bind<float>(cameraSettings, "Free Look Angle", 50f, new ConfigDescription("How Far You Can Turn Your Head Left/Right Without Turning Your Body.", new AcceptableValueRange<float>(0f, 100f), new ConfigurationManagerAttributes { Order = 3 }));
+            FreeLookHorizontalMax = Config.Bind<float>(cameraSettings, "Free Look Max Horizontal Angle", 60f, new ConfigDescription("How Far You Can Turn Your Head Left/Right Without Turning Your Body. Vanilla Is 50", new AcceptableValueRange<float>(0f, 100f), new ConfigurationManagerAttributes { Order = 3 }));
+            FreeLookVerticalMin = Config.Bind<float>(cameraSettings, "Free Look Vertical Min Angle", -70f, new ConfigDescription("Lower Bound Of Free Look Vertical Angle. Vanilla Is -50.", new AcceptableValueRange<float>(-90f, 0f), new ConfigurationManagerAttributes { Order = 2 }));
+            FreeLookVerticalMax = Config.Bind<float>(cameraSettings, "Free Look Vertical Max Angle", 40f, new ConfigDescription("Upper Bound Of Free Look Vertical Angle. Vanilla Is 20.", new AcceptableValueRange<float>(0f, 90f), new ConfigurationManagerAttributes { Order = 1 }));
 
             RifleAimSpeed = Config.Bind<float>(cameraSpeed, "Rifle Camera Speed", 1f, new ConfigDescription("Global Multi For The Speed Of ADS Camera Transitions For Rifles. A Low Value Can Be Used To Smoothen Out The Overly Snappy Transitions Some Scope And Weapon Combinations Can Have At High FOV.", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 40 }));
             PistolAimSpeed = Config.Bind<float>(cameraSpeed, "Pistol Camera Speed", 1f, new ConfigDescription("Global Multi For The Speed Of ADS Camera Transitions For Pistols. A Low Value Can Be Used To Smoothen Out The Overly Snappy Transitions Some Weapons Can Have At High FOV.", new AcceptableValueRange<float>(0, 10f), new ConfigurationManagerAttributes { Order = 30 }));
             OpticAimSpeed = Config.Bind<float>(cameraSpeed, "Optic Camera Speed", 1f, new ConfigDescription("Global Multi For The Speed Of ADS Camera Transitions With Optics, Stacks With Rifle And Pistol Speeds. A Low Value Can Be Used To Smoothen Out The Overly Snappy Transitions Some Scope And Weapon Combinations Can Have At High FOV.", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 20 }));
 
             RifleAimSpeedX = Config.Bind<float>(cameraSpeed, "Rifle Camera Aim Speed X-Axis", 1f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The X-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));
-            PistolAimSpeedX = Config.Bind<float>(cameraSpeed, "Pistol Camera Aim Speed X-Axis", 1f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The X-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));     
+            PistolAimSpeedX = Config.Bind<float>(cameraSpeed, "Pistol Camera Aim Speed X-Axis", 1f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The X-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));
             RifleUnAimSpeedX = Config.Bind<float>(cameraSpeed, "Rifle Camera Un-Aim Speed X-Axis", 5.5f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The X-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
             PistolUnAimSpeedX = Config.Bind<float>(cameraSpeed, "Pistol Camera Un-Aim Speed X-Axis", 4.5f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The X-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
-           
+
             RifleAimSpeedY = Config.Bind<float>(cameraSpeed, "Rifle Camera Aim Speed Y-Axis", 1f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The Y-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));
             PistolAimSpeedY = Config.Bind<float>(cameraSpeed, "Pistol Camera Aim Speed Y-Axis", 1f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The Y-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));
             RifleUnAimSpeedY = Config.Bind<float>(cameraSpeed, "Rifle Camera Un-Aim Speed Y-Axis", 4.5f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The Y-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
             PistolUnAimSpeedY = Config.Bind<float>(cameraSpeed, "Pistol Camera Un-Aim Speed Y-Axis", 4f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The Y-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
-           
+
             RifleAimSpeedZ = Config.Bind<float>(cameraSpeed, "Rifle Camera Aim Speed Z-Axis", 5f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The Z-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));
             PistolAimSpeedZ = Config.Bind<float>(cameraSpeed, "Pistol Camera Aim Speed Z-Axis", 3.5f, new ConfigDescription("The Speed Of The Player Camera When Aiming For The Z-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 11 }));
             RifleUnAimSpeedZ = Config.Bind<float>(cameraSpeed, "Rifle Camera Un-Aim Speed Z-Axis", 4.5f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The Z-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
