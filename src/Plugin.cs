@@ -2,6 +2,7 @@
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using EFT;
+using RealismCommonLib.Keybinds;
 using UnityEngine;
 
 namespace FOVFix
@@ -101,11 +102,81 @@ namespace FOVFix
         public static ConfigEntry<float> FreeLookVerticalMin { get; set; }
         public static ConfigEntry<float> FreeLookVerticalMax { get; set; }
 
+        public static ModKeybind ToggleZoomBind { get; private set; } = null!;
+        public static ModKeybind CameraIncreaseOffsetBind { get; private set; } = null!;
+        public static ModKeybind CameraDecreaseOffsetBind { get; private set; } = null!;
+
         public static FovController FovController { get; set; }
 
         private void Awake()
         {
-            string adsFOV = "1. Player Camera ADS FOV";
+            SetUpConfig();
+            AddConfigChangeEvents();
+            AddModKeybinds();
+            Utils.Logger = Logger;
+            FovController = new FovController();
+            EnablePatches();
+        }
+
+
+        void Update()
+        {
+            FovController.ControllerUpdate();
+        }
+
+        private void EnablePatches()
+        {
+            new PwaWeaponParamsPatch().Enable();
+            new FreeLookPatch().Enable();
+            new LerpCameraPatch().Enable();
+            new FovRangePatch().Enable();
+            new FovValuePatch().Enable();
+            new AimingSensitivityPatch().Enable();
+            new ScopeSensitivityPatch().Enable();
+            new CloneItemPatch().Enable();
+            new SetPlayerAimingPatch().Enable();
+            new CalculateScaleValueByFovPatch().Enable();
+        }
+
+        private void AddConfigChangeEvents()
+        {
+            EnableFovScaleFix.SettingChanged += (obj, args) =>
+            {
+                if (EnableFovScaleFix.Value)
+                {
+                    CalculateScaleValueByFovPatch.SetCompensationScale(FovScale.Value);
+                }
+                else
+                {
+                    CalculateScaleValueByFovPatch.CalculateScaleValueByFov();
+                }
+            };
+
+            FovScale.SettingChanged += (obj, args) =>
+            {
+                if (EnableFovScaleFix.Value)
+                {
+                    CalculateScaleValueByFovPatch.SetCompensationScale(FovScale.Value);
+                }
+            };
+        }
+
+        private void AddModKeybinds()
+        {
+            ToggleZoomBind = ModKeybinds.Register(ToggleZoomKeybind, ToggleZoomBindType());
+            HoldToggleZoom.SettingChanged += (obj, args) => ToggleZoomBind.Type = ToggleZoomBindType();
+            CameraIncreaseOffsetBind = ModKeybinds.Register(CameraIncreaseOffset, EModBindType.Hold);
+            CameraDecreaseOffsetBind = ModKeybinds.Register(CameraDecreaseOffset, EModBindType.Hold);
+        }
+
+        private EModBindType ToggleZoomBindType()
+        {
+            return HoldToggleZoom.Value ? EModBindType.Hold : EModBindType.Press;
+        }
+
+        private void SetUpConfig()
+        {
+                        string adsFOV = "1. Player Camera ADS FOV";
             string cameraPostiion = "2. ADS Player Camera Position";
             string toggleZoom = "3. Toggleable Zoom";
             string sens = "4. Mouse Sensitivity.";
@@ -197,45 +268,6 @@ namespace FOVFix
             RifleUnAimSpeedZ = Config.Bind<float>(cameraSpeed, "Rifle Camera Un-Aim Speed Z-Axis", 4.5f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The Z-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
             PistolUnAimSpeedZ = Config.Bind<float>(cameraSpeed, "Pistol Camera Un-Aim Speed Z-Axis", 2.5f, new ConfigDescription("The Speed Of The Player Camera When Un-Aiming For The Z-Axis Specifically", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 2 }));
 
-            EnableFovScaleFix.SettingChanged += (obj, args) =>
-            {
-                if (EnableFovScaleFix.Value)
-                {
-                    CalculateScaleValueByFovPatch.SetCompensationScale(FovScale.Value);
-                }
-                else
-                {
-                    CalculateScaleValueByFovPatch.CalculateScaleValueByFov();
-                }
-            };
-
-            FovScale.SettingChanged += (obj, args) =>
-            {
-                if (EnableFovScaleFix.Value)
-                {
-                    CalculateScaleValueByFovPatch.SetCompensationScale(FovScale.Value);
-                }
-            };
-
-            Utils.Logger = Logger;
-            FovController = new FovController();
-
-            new PwaWeaponParamsPatch().Enable();
-            new FreeLookPatch().Enable();
-            new LerpCameraPatch().Enable();
-            new FovRangePatch().Enable();
-            new FovValuePatch().Enable();
-            new AimingSensitivityPatch().Enable();
-            new ScopeSensitivityPatch().Enable();
-            new CloneItemPatch().Enable();
-            new SetPlayerAimingPatch().Enable();
-            new CalculateScaleValueByFovPatch().Enable();
-        }
-
-
-        void Update()
-        {
-            FovController.ControllerUpdate();
         }
     }
 }

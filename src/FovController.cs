@@ -211,12 +211,8 @@ namespace FOVFix
 
         public void DoKeybindToggleZoom() 
         {
-            if (Plugin.HoldToggleZoom.Value)
-            {
-                if (Input.GetKey(Plugin.ToggleZoomKeybind.Value.MainKey) && Plugin.ToggleZoomKeybind.Value.Modifiers.All(Input.GetKey)) IsToggleZoom = true;
-                if (!Input.GetKey(Plugin.ToggleZoomKeybind.Value.MainKey)) IsToggleZoom = false;
-            }
-            else if (Input.GetKeyDown(Plugin.ToggleZoomKeybind.Value.MainKey) && Plugin.ToggleZoomKeybind.Value.Modifiers.All(Input.GetKey)) IsToggleZoom = !IsToggleZoom;
+            if (Plugin.HoldToggleZoom.Value) IsToggleZoom = Plugin.ToggleZoomBind.IsHeld;
+            else if (Plugin.ToggleZoomBind.ConsumePress()) IsToggleZoom = !IsToggleZoom;
         }
 
         public void UpateScopeFOV()
@@ -227,11 +223,11 @@ namespace FOVFix
 
         private void HandleCameraOffsetInput()
         {
-            if (Input.GetKey(Plugin.CameraIncreaseOffset.Value.MainKey) && Plugin.CameraIncreaseOffset.Value.Modifiers.All(Input.GetKey))
+            if (Plugin.CameraIncreaseOffsetBind.IsHeld)
             {
                 ScrollCameraOffset += 0.0005f;
             }
-            if (Input.GetKey(Plugin.CameraDecreaseOffset.Value.MainKey) && Plugin.CameraDecreaseOffset.Value.Modifiers.All(Input.GetKey))
+            if (Plugin.CameraDecreaseOffsetBind.IsHeld)
             {
                 ScrollCameraOffset -= 0.0005f;
             }
