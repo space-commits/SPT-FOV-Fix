@@ -11,6 +11,7 @@ namespace FOVFix
     [BepInPlugin("com.fontaine.fovfix", "Fontaine-FOVFix", "5.1.0")]
     public class Plugin : BaseUnityPlugin
     {
+#pragma warning disable CS8618
         public static ConfigEntry<float> test1 { get; set; }
         public static ConfigEntry<float> test2 { get; set; }
         public static ConfigEntry<float> test3 { get; set; }
@@ -101,6 +102,7 @@ namespace FOVFix
         public static ConfigEntry<float> FreeLookHorizontalMax { get; set; }
         public static ConfigEntry<float> FreeLookVerticalMin { get; set; }
         public static ConfigEntry<float> FreeLookVerticalMax { get; set; }
+#pragma warning restore CS8618
 
         public static ModKeybind ToggleZoomBind { get; private set; } = null!;
         public static ModKeybind CameraIncreaseOffsetBind { get; private set; } = null!;
