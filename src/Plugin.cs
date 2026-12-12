@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace FOVFix
 {
-    [BepInDependency(RealismCommonLib.Plugin.MOD_GUID)]
-    [BepInPlugin("com.fontaine.fovfix", "Fontaine-FOVFix", "5.0.1")]
+    [BepInDependency(RealismCommonLib.Plugin.MOD_GUID, "1.0.0")]
+    [BepInPlugin("com.fontaine.fovfix", "Fontaine-FOVFix", "5.1.0")]
     public class Plugin : BaseUnityPlugin
     {
         public static ConfigEntry<float> test1 { get; set; }
