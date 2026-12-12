@@ -8,7 +8,6 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
-    <OutDir>F:\SP EFT\SPT-41X\BepInEx\plugins\</OutDir>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <CopyProjectReferencesToOutputDirectory>false</CopyProjectReferencesToOutputDirectory>
   </PropertyGroup>
@@ -19,43 +18,46 @@
   </Target>
 
   <ItemGroup>
-    <Reference Include="F:\SP EFT\SPT-41X\BepInEx\plugins\spt\spt-reflection.dll">
+    <Reference Include="$(BepInExDir)plugins\spt\spt-reflection.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\ItemComponent.Types.dll">
+    <Reference Include="$(ManagedDir)ItemComponent.Types.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Comfort.dll">
+    <Reference Include="$(ManagedDir)Comfort.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll">
+    <Reference Include="$(ManagedDir)Assembly-CSharp.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.dll">
+    <Reference Include="$(ManagedDir)UnityEngine.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll">
+    <Reference Include="$(ManagedDir)UnityEngine.InputLegacyModule.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll">
+    <Reference Include="$(ManagedDir)UnityEngine.CoreModule.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.UIModule.dll">
+    <Reference Include="$(ManagedDir)UnityEngine.UIModule.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll">
+    <Reference Include="$(ManagedDir)Sirenix.Serialization.dll">
       <Private>false</Private>
     </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Unity.Postprocessing.Runtime.dll">
+    <Reference Include="$(ManagedDir)Unity.Postprocessing.Runtime.dll">
       <Private>false</Private>
     </Reference>
-    <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all" />
-    <PackageReference Include="BepInEx.Core" Version="5.*" />
-    <PackageReference Include="BepInEx.PluginInfoProps" Version="1.*" />
+    <Reference Include="$(BepInExDir)core\BepInEx.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(BepInExDir)core\0Harmony.dll">
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Private=false: OutDir is plugins\, don't drop a second common-lib dll next to the one in plugins\Realism\ -->
+    <!-- Private=false: common-lib is installed on its own, in plugins\Realism\ -->
     <ProjectReference Include="..\spt-realism-common-lib\spt-realism-common-lib.csproj">
       <Private>false</Private>
     </ProjectReference>
@@ -65,4 +67,8 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2"
       PrivateAssets="all" />
   </ItemGroup>
+
+  <Target Name="PostBuildCopy" AfterTargets="Build" Condition="'$(DeployToSpt)' == 'true'">
+    <Copy SourceFiles="$(TargetDir)$(TargetFileName)" DestinationFolder="$(BepInExDir)plugins" />
+  </Target>
 </Project>
