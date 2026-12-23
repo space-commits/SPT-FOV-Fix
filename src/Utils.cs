@@ -2,6 +2,7 @@
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
+using UnityEngine;
 
 namespace FOVFix
 {
@@ -97,6 +98,31 @@ namespace FOVFix
             }
         }*/
 
+        // Zoom levels the sensitivity sliders stand for. High is treated as 16x.
+        private static readonly float[] _sensZooms = { 1f, 2f, 3f, 4f, 5f, 6f, 8f, 10f, 12f, 16f };
+
+        // Blends between the two nearest sliders, so a variable optic's sensitivity follows its zoom smoothly.
+        public static float GetSensMultiForMagnification(float magnification)
+        {
+            float[] multis =
+            {
+                Plugin.OneSensMulti.Value, Plugin.TwoSensMulti.Value, Plugin.ThreeSensMulti.Value, Plugin.FourSensMulti.Value,
+                Plugin.FiveSensMulti.Value, Plugin.SixSensMulti.Value, Plugin.EightSensMulti.Value, Plugin.TenSensMulti.Value,
+                Plugin.TwelveSensMulti.Value, Plugin.HighSensMulti.Value
+            };
+            if (magnification <= _sensZooms[0]) return multis[0];
+            for (int i = 1; i < _sensZooms.Length; i++)
+            {
+                if (magnification <= _sensZooms[i])
+                {
+                    float t = (magnification - _sensZooms[i - 1]) / (_sensZooms[i] - _sensZooms[i - 1]);
+                    return Mathf.Lerp(multis[i - 1], multis[i], t);
+                }
+            }
+            return multis[multis.Length - 1];
+        }
+
+        // Fallback when the optic's rated zoom isn't available: buckets by optic camera FOV.
         public static float GetZoomSensValue(float magnificaiton)
         {
             switch (magnificaiton)

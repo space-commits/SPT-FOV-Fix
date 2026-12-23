@@ -57,6 +57,67 @@ namespace FOVFix
         }
     }
 
+    // Leaning rolls the camera through its own spring, at a different rate from the gun's. With the option on the
+    // lean is taken out of the camera's roll target, so the view stays level and only the gun cants.
+    public class LevelLeanCameraPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return typeof(ProceduralWeaponAnimation).GetMethod("CalculateCameraPosition", BindingFlags.Instance | BindingFlags.Public);
+        }
+
+        [PatchPostfix]
+        private static void Postfix(ProceduralWeaponAnimation __instance)
+        {
+            RemoveLeanRoll(__instance);
+        }
+
+        public static void RemoveLeanRoll(ProceduralWeaponAnimation pwa)
+        {
+            if (!Plugin.LevelCameraWhenLeaning.Value) return;
+            Player? player = Singleton<GameWorld>.Instance?.MainPlayer;
+            if (player == null || player.ProceduralWeaponAnimation != pwa) return;
+
+            // Blind fire also writes this target; only the lean's roll comes out.
+            Vector3 target = pwa.HandsContainer.CameraRotation.Zero;
+            target.z -= pwa.SmoothedTilt * pwa.PossibleTilt;
+            pwa.HandsContainer.CameraRotation.Zero = target;
+        }
+    }
+
+    // Same lean roll, written by the mounted-weapon camera instead.
+    public class LevelMountedLeanCameraPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return typeof(ProceduralWeaponAnimation).GetMethod("MountedWeaponCamera", BindingFlags.Instance | BindingFlags.Public);
+        }
+
+        [PatchPostfix]
+        private static void Postfix(ProceduralWeaponAnimation __instance)
+        {
+            LevelLeanCameraPatch.RemoveLeanRoll(__instance);
+        }
+    }
+
+    // Vanilla only shows a variable optic's zoom at its two ends and hides the panel in between. With the live
+    // readout on, FOV-Fix drives that same panel instead, so vanilla's show/hide is skipped for variable optics.
+    public class OpticZoomPanelPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return typeof(EftBattleUIScreen).BaseType.GetMethod("SmoothSightChanged", BindingFlags.Instance | BindingFlags.Public);
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(object __instance, SightComponent sightComponent, AnimatedTextPanel ____opticCratePanel)
+        {
+            Plugin.FovController.OpticPanel = ____opticCratePanel;
+            Plugin.FovController.BattleScreen = __instance as EftBattleUIScreen;
+            return !Plugin.ShowVariableOpticZoom.Value || sightComponent == null;
+        }
+    }
+
     //can use to display aproximate IRL magnificaiton
     public class OpticPanelPatch : ModulePatch
     {

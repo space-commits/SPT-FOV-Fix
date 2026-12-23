@@ -63,6 +63,7 @@ namespace FOVFix
 
         private Player _player = null;
         public AnimatedTextPanel OpticPanel = null;
+        public EftBattleUIScreen? BattleScreen = null;
 
         public ValueWatcher<bool> ADSWatcher = null;
         ValueWatcher<float> ScopeFOVWatcher = null;
@@ -221,6 +222,41 @@ namespace FOVFix
         }
 
 
+        private const float ZoomReadoutInterval = 0.1f;
+        private OpticSight? _zoomReadoutOptic = null;
+        private float _shownZoom = 0f;
+        private float _lastZoomReadoutTime = 0f;
+
+        // Shows a variable optic's live zoom in the game's own magnification panel. Each Show restarts the
+        // panel's fade-in, so calls are spaced out; the loop catches up to the final value once scrolling stops.
+        private void UpdateZoomReadout()
+        {
+            if (!Plugin.ShowVariableOpticZoom.Value || !OpticZoom.TryGetCurrent(out float zoom, out OpticSight? optic)
+                || optic == null || optic.CameraData == null || !optic.CameraData.IsAdjustableOptic)
+            {
+                _zoomReadoutOptic = null;
+                return;
+            }
+
+            float rounded = Mathf.Round(zoom * 10f) / 10f;
+            // A new optic or a fresh ADS sets the starting value without showing it.
+            if (optic != _zoomReadoutOptic)
+            {
+                _zoomReadoutOptic = optic;
+                _shownZoom = rounded;
+                return;
+            }
+            if (rounded == _shownZoom || Time.unscaledTime - _lastZoomReadoutTime < ZoomReadoutInterval) return;
+            // The panel is picked up the first time the game reports a zoom change; until then, try again next frame.
+            if (OpticPanel == null) return;
+
+            _shownZoom = rounded;
+            _lastZoomReadoutTime = Time.unscaledTime;
+            // Same format as vanilla's readout, e.g. "x1", "x4.2".
+            OpticPanel.Show(string.Format("x{0}", rounded));
+            if (BattleScreen != null) BattleScreen.HideRaidTime();
+        }
+
         private void HandleCameraOffsetInput()
         {
             if (Plugin.CameraIncreaseOffsetBind.IsHeld)
@@ -248,6 +284,7 @@ namespace FOVFix
                 CheckScopeFOV();
                 CheckToggleZoom();
                 CheckScope();
+                UpdateZoomReadout();
             }
         }
     }

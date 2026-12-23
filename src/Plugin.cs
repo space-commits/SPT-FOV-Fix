@@ -102,6 +102,11 @@ namespace FOVFix
         public static ConfigEntry<float> FreeLookHorizontalMax { get; set; }
         public static ConfigEntry<float> FreeLookVerticalMin { get; set; }
         public static ConfigEntry<float> FreeLookVerticalMax { get; set; }
+        public static ConfigEntry<bool> LevelCameraWhenLeaning { get; set; }
+
+        public static ConfigEntry<bool> EnableOpticWindow { get; set; }
+        public static ConfigEntry<bool> OpticWindowDebug { get; set; }
+        public static ConfigEntry<bool> ShowVariableOpticZoom { get; set; }
 #pragma warning restore CS8618
 
         public static ModKeybind ToggleZoomBind { get; private set; } = null!;
@@ -118,6 +123,7 @@ namespace FOVFix
             Utils.Logger = Logger;
             FovController = new FovController();
             EnablePatches();
+            Application.onBeforeRender += OpticWindow.OnBeforeRender;
         }
 
 
@@ -138,6 +144,9 @@ namespace FOVFix
             new CloneItemPatch().Enable();
             new SetPlayerAimingPatch().Enable();
             new CalculateScaleValueByFovPatch().Enable();
+            new OpticZoomPanelPatch().Enable();
+            new LevelLeanCameraPatch().Enable();
+            new LevelMountedLeanCameraPatch().Enable();
         }
 
         private void AddConfigChangeEvents()
@@ -184,6 +193,7 @@ namespace FOVFix
             string sens = "4. Mouse Sensitivity.";
             string cameraSpeed = "5. Camera Speed";
             string cameraSettings = "6. Camera Settings";
+            string optics = "7. Optics";
             string testing = ".0. Testing";
 
             test1 = Config.Bind<float>(testing, "test 1", 1f, new ConfigDescription("", new AcceptableValueRange<float>(-5000f, 5000f), new ConfigurationManagerAttributes { Order = 600, IsAdvanced = true }));
@@ -207,7 +217,7 @@ namespace FOVFix
          */
             CameraIncreaseOffset = Config.Bind(cameraPostiion, "Increase Camera Offset Key", new KeyboardShortcut(KeyCode.KeypadMultiply), new ConfigDescription("", null, new ConfigurationManagerAttributes { Order = 60 }));
             CameraDecreaseOffset = Config.Bind(cameraPostiion, "Decrease Camera Offset Key", new KeyboardShortcut(KeyCode.KeypadDivide), new ConfigDescription("", null, new ConfigurationManagerAttributes { Order = 60 }));
-            OpticPosOffset = Config.Bind<float>(cameraPostiion, "Optic Camera Distance Offset", -0.015f, new ConfigDescription("Distance Of The Camera To Optics When ADSed. Lower = Closer To Optic.", new AcceptableValueRange<float>(-0.2f, 0.2f), new ConfigurationManagerAttributes { Order = 1 }));
+            OpticPosOffset = Config.Bind<float>(cameraPostiion, "Optic Camera Distance Offset", -0.015f, new ConfigDescription("Distance Of The Camera To Optics When ADSed. Lower = Closer To Optic. With Optic Window Projection On, This Changes How Much Of The Scope's View You See, Not The Zoom.",new AcceptableValueRange<float>(-0.2f, 0.2f), new ConfigurationManagerAttributes { Order = 1 }));
             NonOpticOffset = Config.Bind<float>(cameraPostiion, "Non-Optic Camera Distance Offset", -0.01f, new ConfigDescription("Distance Of The Camera To Sights When ADSed. Lower = Closer To Optic.", new AcceptableValueRange<float>(-0.2f, 0.2f), new ConfigurationManagerAttributes { Order = 2 }));
             PistolOffset = Config.Bind<float>(cameraPostiion, "Pistol Camera Distance Offset", 0f, new ConfigDescription("Distance Of The Camera To Sights When ADSed. Lower = Closer To Optic.", new AcceptableValueRange<float>(-0.2f, 0.2f), new ConfigurationManagerAttributes { Order = 3 }));
             RifleLeftShoulderOffset = Config.Bind<float>(cameraPostiion, "Rifle Left Shoulder Offset", 0f, new ConfigDescription("Distance Of The Camera To Sights When ADSed. Lower = Closer To Optic. Set Till Left Shoulder Offset Matches Right Shoulder, Will Depend On Your Set Up. Does Not Apply If Realism Stances Are Enabled.", new AcceptableValueRange<float>(-1.0f, 1.0f), new ConfigurationManagerAttributes { Order = 4 }));
@@ -250,6 +260,11 @@ namespace FOVFix
             FreeLookHorizontalMax = Config.Bind<float>(cameraSettings, "Free Look Max Horizontal Angle", 60f, new ConfigDescription("How Far You Can Turn Your Head Left/Right Without Turning Your Body. Vanilla Is 50", new AcceptableValueRange<float>(0f, 100f), new ConfigurationManagerAttributes { Order = 3 }));
             FreeLookVerticalMin = Config.Bind<float>(cameraSettings, "Free Look Vertical Min Angle", -70f, new ConfigDescription("Lower Bound Of Free Look Vertical Angle. Vanilla Is -50.", new AcceptableValueRange<float>(-90f, 0f), new ConfigurationManagerAttributes { Order = 2 }));
             FreeLookVerticalMax = Config.Bind<float>(cameraSettings, "Free Look Vertical Max Angle", 40f, new ConfigDescription("Upper Bound Of Free Look Vertical Angle. Vanilla Is 20.", new AcceptableValueRange<float>(0f, 90f), new ConfigurationManagerAttributes { Order = 1 }));
+            LevelCameraWhenLeaning = Config.Bind<bool>(cameraSettings, "Level Camera When Leaning", false, new ConfigDescription("Keeps The View Level While Leaning. Your Head Still Moves Sideways And The Weapon Still Cants, But The World No Longer Rolls. Optics Follow Automatically.", null, new ConfigurationManagerAttributes { Order = 0 }));
+
+            EnableOpticWindow = Config.Bind<bool>(optics, "Optic Window Projection", false, new ConfigDescription("Scopes Act Like A Window Onto A Magnified View: Zoom Matches The Scope's Rated Magnification On Every Weapon, Mount And Camera Offset, And The Image Stays Steady When The Weapon Shifts Instead Of Moving With The Lens Like A Screen.", null, new ConfigurationManagerAttributes { Order = 2 }));
+            ShowVariableOpticZoom = Config.Bind<bool>(optics, "Show Variable Optic Zoom", true, new ConfigDescription("Shows A Variable Optic's Current Magnification In The Game's Zoom Readout While Zooming, Not Just At Its Lowest And Highest Settings.", null, new ConfigurationManagerAttributes { Order = 3 }));
+            OpticWindowDebug = Config.Bind<bool>(optics, "Optic Window Debug Log", false, new ConfigDescription("Logs Lens Geometry And Magnification For Each Scope, And The Live Values Every 2 Seconds While Aiming.", null, new ConfigurationManagerAttributes { Order = 1, IsAdvanced = true }));
 
             RifleAimSpeed = Config.Bind<float>(cameraSpeed, "Rifle Camera Speed", 1f, new ConfigDescription("Global Multi For The Speed Of ADS Camera Transitions For Rifles. A Low Value Can Be Used To Smoothen Out The Overly Snappy Transitions Some Scope And Weapon Combinations Can Have At High FOV.", new AcceptableValueRange<float>(0f, 10f), new ConfigurationManagerAttributes { Order = 40 }));
             PistolAimSpeed = Config.Bind<float>(cameraSpeed, "Pistol Camera Speed", 1f, new ConfigDescription("Global Multi For The Speed Of ADS Camera Transitions For Pistols. A Low Value Can Be Used To Smoothen Out The Overly Snappy Transitions Some Weapons Can Have At High FOV.", new AcceptableValueRange<float>(0, 10f), new ConfigurationManagerAttributes { Order = 30 }));

@@ -28,7 +28,9 @@ namespace FOVFix
                     calledToggleZoom && isAiming && Plugin.NonOpticToggleZoomMulti.Value != 1f ? Plugin.ToggleZoomAimSensMulti.Value :
                     calledToggleZoom && Plugin.UnaimedToggleZoomMulti.Value != 1f ? Plugin.ToggleZoomUnAimSensMulti.Value : 1f;
 
-                float scopeFOVMulti = isOptic && isAiming ? Utils.GetZoomSensValue(Plugin.FovController.CurrentScopeFOV) : Plugin.NonOpticSensMulti.Value;
+                float scopeFOVMulti = !isOptic || !isAiming ? Plugin.NonOpticSensMulti.Value :
+                    OpticZoom.TryGetCurrent(out float magnification) ? Utils.GetSensMultiForMagnification(magnification) :
+                    Utils.GetZoomSensValue(Plugin.FovController.CurrentScopeFOV);
                 newSens = Singleton<SettingsManager>.Instance.Control.Settings.MouseAimingSensitivity * toggleZoomMulti * scopeFOVMulti;
                 ____aimingSens = newSens;
             }
