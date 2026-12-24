@@ -1,21 +1,23 @@
 ﻿using Comfort.Common;
 using EFT;
-using EFT.InventoryLogic;
 using EFT.Settings;
-using SPT.Reflection.Patching;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using System.Reflection;
 
 namespace FOVFix
 {
+    //With ChangeMouseSens on, _aimingSens is overwritten on every read, so the game's own scope multiplier (SightComponent.GetCurrentSensitivity) never gets through.
+    //That getter is inlined into UpdateSensitivity on IL2CPP, a patch on it wouldn't run anyway
     public class AimingSensitivityPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(Player.FirearmController).GetMethod("get_AimingSensitivity");
+            return AccessTools.PropertyGetter(typeof(Player.FirearmController), nameof(Player.FirearmController.AimingSensitivity));
         }
 
         [PatchPrefix]
-        public static void PatchPrefix(Player.FirearmController __instance, ref float ____aimingSens)
+        public static void PatchPrefix(Player.FirearmController __instance)
         {
             if (Plugin.ChangeMouseSens.Value)
             {
@@ -29,28 +31,9 @@ namespace FOVFix
                     calledToggleZoom && Plugin.UnaimedToggleZoomMulti.Value != 1f ? Plugin.ToggleZoomUnAimSensMulti.Value : 1f;
 
                 float scopeFOVMulti = isOptic && isAiming ? Utils.GetZoomSensValue(Plugin.FovController.CurrentScopeFOV) : Plugin.NonOpticSensMulti.Value;
-                newSens = Singleton<SettingsManager>.Instance.Control.Settings.MouseAimingSensitivity * toggleZoomMulti * scopeFOVMulti;
-                ____aimingSens = newSens;
+                newSens = Singleton<SettingsManager>.Instance.Control.Settings.MouseAimingSensitivity.Value * toggleZoomMulti * scopeFOVMulti;
+                __instance._aimingSens = newSens;
             }
-        }
-    }
-
-    public class ScopeSensitivityPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return typeof(SightComponent).GetMethod("get_GetCurrentSensitivity");
-        }
-
-        [PatchPrefix]
-        public static bool PatchPrefix(SightComponent __instance, ref float __result)
-        {
-            if (Plugin.ChangeMouseSens.Value)
-            {
-                __result = 1f;
-                return false;
-            }
-            return true;
         }
     }
 }

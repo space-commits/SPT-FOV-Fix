@@ -18,6 +18,8 @@ namespace FOVFix
 
         public static string[] scopeTypes = new string[] { "55818acf4bdc2dde698b456b", "55818ad54bdc2ddc698b4569", "55818add4bdc2d5b648b456f", "55818ae44bdc2dde698b456c", "55818ac54bdc2d5b648b456e", "55818aeb4bdc2ddc698b456a" };
 
+        private static readonly EquipmentSlot[] weaponSlots = new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon, EquipmentSlot.Holster };
+
         public static bool PlayerIsReady = false;
         public static bool WeaponIsReady = false;
         public static bool IsInHideout = false;
@@ -26,6 +28,22 @@ namespace FOVFix
         {
             GameWorld gameWorld = Singleton<GameWorld>.Instance;
             return gameWorld.MainPlayer;
+        }
+
+        //the weapons in the hideout's shooting range are copies with new IDs, use the ID of the weapon they were copied from
+        public static string GetPersistentWeaponId(Player player, Weapon weapon)
+        {
+            HideoutPlayer hideoutPlayer = player as HideoutPlayer;
+            string slotId = hideoutPlayer != null ? weapon.CurrentAddress?.Container?.ID : null;
+            InventoryEquipment equipment = slotId != null ? hideoutPlayer.OriginalInventory?.Inventory?.Equipment : null;
+            if (equipment == null) return weapon.Id;
+
+            foreach (EquipmentSlot weaponSlot in weaponSlots)
+            {
+                Slot slot = equipment.GetSlot(weaponSlot);
+                if (slot != null && slot.ID == slotId) return slot.ContainedItem?.Id ?? weapon.Id;
+            }
+            return weapon.Id;
         }
 
         public static bool CheckIsReady()
@@ -62,7 +80,7 @@ namespace FOVFix
 
             foreach (string id in scopeTypes) 
             {
-                isScope = mod.GetType() == JsonTypes.TypeTable[id] ? true : false;
+                isScope = mod.GetIl2CppType() == JsonTypes.TypeTable[id] ? true : false;
             }
 
             return isScope;

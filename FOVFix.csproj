@@ -1,68 +1,80 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    SPT 5.0 client mod: EFT on IL2CPP, BepInEx 6, .NET 10.
+    Game types come from the interop assemblies BepInEx generates in BepInEx\interop the first time the
+    game starts. They change with every game update, so rebuild after a game patch.
+
+    dotnet build -c Release                        packs FOVFix.zip next to this file
+    dotnet build -c Release -p:DeployToGame=true   also copies the plugin into the SPT install
+    -p:SptDir="D:\Some\SPT"                        uses another install (spt-realism-common-lib reads it too)
+  -->
+
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>FOVFix</AssemblyName>
+    <RootNamespace>FOVFix</RootNamespace>
     <Description>Fixes EFT FOV (removes FOV decrease when ADS)</Description>
-    <Version>1.0.0</Version>
-    <Nullable>enable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>6.0.0</Version>
     <LangVersion>latest</LangVersion>
-    <OutDir>F:\SP EFT\SPT-41X\BepInEx\plugins\</OutDir>
-    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-    <CopyProjectReferencesToOutputDirectory>false</CopyProjectReferencesToOutputDirectory>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DebugType>embedded</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
-  <Target Name="Build Cleanup" AfterTargets="Build">
-    <Delete Files="$(OutDir)$(AssemblyName).pdb" />
-    <Delete Files="$(OutDir)$(AssemblyName).deps.json" />
+  <PropertyGroup>
+    <SptDir Condition="'$(SptDir)' == ''">$(MSBuildProjectDirectory)\..\..\SPT 5</SptDir>
+    <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
+    <BepInExCore>$(SptDir)\BepInEx\core</BepInExCore>
+    <Interop>$(SptDir)\BepInEx\interop</Interop>
+    <SptPlugins>$(SptDir)\BepInEx\plugins\sptushonka</SptPlugins>
+    <!-- SPT's IL2CPP analyzers flag inlined and shared patch targets. Used when they are in the NuGet cache. -->
+    <Il2CppAnalyzerDir Condition="'$(Il2CppAnalyzerDir)' == ''">$(NuGetPackageRoot)sptushonka.analyzers.il2cpp\1.3.5.1-48982.8\analyzers\dotnet\cs</Il2CppAnalyzerDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="$(BepInExCore)\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\0Harmony.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(SptPlugins)\SPTushonka.Reflection.dll" Private="false" />
+    <!-- Game types inherit across many interop assemblies, so all of them are referenced. -->
+    <Reference Include="$(Interop)\*.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Private=false: the common lib ships in its own zip, don't put a second copy next to this plugin. -->
+    <ProjectReference Include="..\spt-realism-common-lib\spt-realism-common-lib.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('$(Il2CppAnalyzerDir)')">
+    <Analyzer Include="$(Il2CppAnalyzerDir)\*.dll" />
+  </ItemGroup>
+
+  <Target Name="CheckSptDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Interop)\Assembly-CSharp.dll')" Text="No interop assemblies under '$(SptDir)'. Pass -p:SptDir=&lt;SPT 5.0 folder&gt;, and start the game once so BepInEx generates them." />
   </Target>
 
-  <ItemGroup>
-    <Reference Include="F:\SP EFT\SPT-41X\BepInEx\plugins\spt\spt-reflection.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\ItemComponent.Types.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Comfort.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.InputLegacyModule.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\UnityEngine.UIModule.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll">
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="F:\SP EFT\SPT-41X\EscapeFromTarkov_Data\Managed\Unity.Postprocessing.Runtime.dll">
-      <Private>false</Private>
-    </Reference>
-    <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all" />
-    <PackageReference Include="BepInEx.Core" Version="5.*" />
-    <PackageReference Include="BepInEx.PluginInfoProps" Version="1.*" />
-  </ItemGroup>
+  <!-- Every build packs FOVFix.zip next to this file. It extracts into the SPT folder. -->
+  <Target Name="PackageZip" AfterTargets="Build">
+    <PropertyGroup>
+      <ZipStagingDir>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)zip-staging\</ZipStagingDir>
+      <ZipInternalPath>BepInEx\plugins\$(AssemblyName)</ZipInternalPath>
+      <ZipOutputFile>$(MSBuildProjectDirectory)\$(AssemblyName).zip</ZipOutputFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ZipStagingDir)$(ZipInternalPath)" />
+    <ZipDirectory SourceDirectory="$(ZipStagingDir)" DestinationFile="$(ZipOutputFile)" Overwrite="true" />
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Message Importance="high" Text="Packaged $(TargetFileName) -&gt; $(ZipOutputFile) (inside zip: $(ZipInternalPath))" />
+  </Target>
 
-  <ItemGroup>
-    <!-- Private=false: OutDir is plugins\, don't drop a second common-lib dll next to the one in plugins\Realism\ -->
-    <ProjectReference Include="..\spt-realism-common-lib\spt-realism-common-lib.csproj">
-      <Private>false</Private>
-    </ProjectReference>
-  </ItemGroup>
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SptDir)\BepInEx\plugins\$(AssemblyName)" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) -&gt; $(SptDir)\BepInEx\plugins\$(AssemblyName)" />
+  </Target>
 
-  <ItemGroup Condition="'$(TargetFramework.TrimEnd(`0123456789`))' == 'net'">
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2"
-      PrivateAssets="all" />
-  </ItemGroup>
 </Project>
