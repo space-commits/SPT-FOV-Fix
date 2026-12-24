@@ -1,14 +1,16 @@
 ﻿using BepInEx;
-using BepInEx.Bootstrap;
 using BepInEx.Configuration;
-using EFT;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
+using System;
 using UnityEngine;
 
 namespace FOVFix
 {
+    [BepInDependency("com.sptushonka.core")]
     [BepInDependency(RealismCommonLib.Plugin.MOD_GUID)]
-    [BepInPlugin("com.fontaine.fovfix", "Fontaine-FOVFix", "5.0.1")]
-    public class Plugin : BaseUnityPlugin
+    [BepInPlugin("com.fontaine.fovfix", "Fontaine-FOVFix", "6.0.0")]
+    public class Plugin : BasePlugin
     {
         public static ConfigEntry<float> test1 { get; set; }
         public static ConfigEntry<float> test2 { get; set; }
@@ -101,7 +103,7 @@ namespace FOVFix
 
         public static FovController FovController { get; set; }
 
-        private void Awake()
+        public override void Load()
         {
             string adsFOV = "1. Player Camera ADS FOV";
             string cameraPostiion = "2. ADS Player Camera Position";
@@ -197,11 +199,11 @@ namespace FOVFix
             {
                 if (EnableFovScaleFix.Value)
                 {
-                    CalculateScaleValueByFovPatch.SetCompensationScale(FovScale.Value);
+                    PlayerFovScale.Apply(FovScale.Value);
                 }
                 else
                 {
-                    CalculateScaleValueByFovPatch.CalculateScaleValueByFov();
+                    PlayerFovScale.Restore();
                 }
             };
 
@@ -209,11 +211,11 @@ namespace FOVFix
             {
                 if (EnableFovScaleFix.Value)
                 {
-                    CalculateScaleValueByFovPatch.SetCompensationScale(FovScale.Value);
+                    PlayerFovScale.Apply(FovScale.Value);
                 }
             };
 
-            Utils.Logger = Logger;
+            Utils.Logger = Log;
             FovController = new FovController();
 
             new PwaWeaponParamsPatch().Enable();
@@ -222,16 +224,25 @@ namespace FOVFix
             new FovRangePatch().Enable();
             new FovValuePatch().Enable();
             new AimingSensitivityPatch().Enable();
-            new ScopeSensitivityPatch().Enable();
-            new CloneItemPatch().Enable();
             new SetPlayerAimingPatch().Enable();
-            new CalculateScaleValueByFovPatch().Enable();
+            new SetCompensationScalePatch().Enable();
+            new SetFovParamsPatch().Enable();
+            new LocalSceneFovPatch().Enable();
+
+            AddComponent<FovUpdater>();
+        }
+    }
+
+    //BasePlugin isn't a MonoBehaviour, so the per-frame update needs its own component
+    public class FovUpdater : MonoBehaviour
+    {
+        public FovUpdater(IntPtr pointer) : base(pointer)
+        {
         }
 
-
-        void Update()
+        private void Update()
         {
-            FovController.ControllerUpdate();
+            Plugin.FovController.ControllerUpdate();
         }
     }
 }

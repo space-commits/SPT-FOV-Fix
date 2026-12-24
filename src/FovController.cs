@@ -1,5 +1,4 @@
-﻿using BepInEx;
-using Comfort.Common;
+﻿using Comfort.Common;
 using EFT;
 using EFT.Animations;
 using EFT.InventoryLogic;
@@ -7,35 +6,12 @@ using EFT.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using UnityEngine;
 using EFT.CameraControl;
 using static EFT.Player;
 
 namespace FOVFix
 {
-    //don't remember its purpose...
-    public static class WeaponClassExtension
-    {
-        private static readonly ConditionalWeakTable<Item, StrongBox<string>> _customPropertyValues = new ConditionalWeakTable<Item, StrongBox<string>>();
-
-        public static string GetCustomProperty(this Item instance)
-        {
-            if (_customPropertyValues.TryGetValue(instance, out var box))
-                return box.Value;
-            return default;
-        }
-
-        public static void SetCustomProperty(this Item instance, string value)
-        {
-            if (_customPropertyValues.TryGetValue(instance, out var box))
-                box.Value = value;
-            else
-                _customPropertyValues.Add(instance, new StrongBox<string>(value));
-        }
-    }
-
-
     public class ValueWatcher<T>
     {
         private T _watchedValue;
@@ -82,31 +58,12 @@ namespace FOVFix
         {
             get 
             {
-                if (CurrentWeapon != null) 
-                {
-                    string id;
-                    if (Utils.IsInHideout)
-                    {
-                        id = WeaponClassExtension.GetCustomProperty(CurrentWeapon);
-                    }
-                    else id = WeapId;
-
-                    WeaponOffsets.TryGetValue(id, out float offset);
-                    return offset;
-                }
-   
+                if (CurrentWeapon != null && !string.IsNullOrWhiteSpace(WeapId) && WeaponOffsets.TryGetValue(WeapId, out float offset)) return offset;
                 return 0f;
             }
             set 
             {
-                float scrollCameraOffset = Mathf.Clamp(value, -0.04f, 0.04f);
-                string id;
-                if (Utils.IsInHideout)
-                {
-                    id = WeaponClassExtension.GetCustomProperty(CurrentWeapon);
-                }
-                else id = WeapId;
-                if (!id.IsNullOrWhiteSpace()) WeaponOffsets[id] = scrollCameraOffset;
+                if (!string.IsNullOrWhiteSpace(WeapId)) WeaponOffsets[WeapId] = Mathf.Clamp(value, -0.04f, 0.04f);
             }
         }
 
@@ -128,7 +85,7 @@ namespace FOVFix
             var pwa = _player.ProceduralWeaponAnimation;
             var fc = _player.HandsController as FirearmController;
 
-            float baseFOV = _player.ProceduralWeaponAnimation.HeadBobbing;
+            float baseFOV = _player.ProceduralWeaponAnimation.FieldOfView;
             int aimIndex = _player.ProceduralWeaponAnimation.AimIndex;
             float toggleZoomMulti = 1f;
             float magnificationModifier = 1f;

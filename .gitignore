@@ -398,3 +398,6 @@ FodyWeavers.xsd
 *.sln.iml
 
 /libs
+
+# Packed by every build
+/FOVFix.zip

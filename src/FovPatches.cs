@@ -1,4 +1,5 @@
-﻿using Comfort.Common;
+﻿using Bsg.GameSettings;
+using Comfort.Common;
 using EFT;
 using EFT.Animations;
 using EFT.CameraControl;
@@ -7,40 +8,17 @@ using EFT.UI;
 using EFT.UI.Settings;
 using EFT.Settings;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Reflection;
 using UnityEngine;
 using static EFT.Player;
-//using FCSubClass = EFT.Player.FirearmController.GClass1780;
-// System.String EFT.Player/FirearmController/GClass????::SHELLPORT_TRANSFORM_NAME
-//using InputClass1 = Class1604;
-// EFT.IFirearmHandsController Class????::ifirearmHandsController_0
-//using InputClass2 = Class1579;
 using GameSettingsClass = EFT.Settings.Game.GameSettingsGroup;
 
 namespace FOVFix
 {
-    //don't remember its purpose...
-    public class CloneItemPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return typeof(ItemExtensions).GetMethod("CloneItem", BindingFlags.Static | BindingFlags.Public)?.MakeGenericMethod(typeof(Item));
-            // IEnumerable<EFT.InventoryLogic.Item> GClass????::GetAllItemsFromGridItemCollectionNonAlloc(GClass2924, List<EFT.InventoryLogic.Item>)
-            // very good distinct name to search for
-        }
-
-        [PatchPostfix]
-        private static void PatchPostfix(Item originalItem, ref Item __result)
-        {
-            if (Utils.PlayerIsReady && Utils.IsInHideout && originalItem is Weapon)
-            {
-                WeaponClassExtension.SetCustomProperty(__result, originalItem.Id);
-            }
-        }
-    }
-
+    //the next two are never enabled, kept for reference
+#pragma warning disable SPT0013
     //can modifer Optic cam FOV here but doesnt' work for fixed optics, and causes bugs when swapping between variable and fixed optics on different guns
     public class CameraUpdatePatch : ModulePatch
     {
@@ -50,10 +28,12 @@ namespace FOVFix
         }
 
         [PatchPostfix]
-        private static void PatchPostfix(OpticComponentUpdater __instance, Camera ___camera_0, ScopeZoomHandler ___scopeZoomHandler_0)
+        private static void PatchPostfix(OpticComponentUpdater __instance)
         {
-            if (___camera_0 != null && ___scopeZoomHandler_0 != null) ___camera_0.fieldOfView = ___scopeZoomHandler_0.FiledOfView;
-            Logger.LogWarning($"cam is null {(___camera_0 == null)}, scopezoom is null {(___scopeZoomHandler_0 == null)}");
+            Camera camera = __instance.opticCamera;
+            ScopeZoomHandler scopeZoomHandler = __instance._scopeZoomHandler;
+            if (camera != null && scopeZoomHandler != null) camera.fieldOfView = scopeZoomHandler.FiledOfView;
+            Logger.LogWarning($"cam is null {(camera == null)}, scopezoom is null {(scopeZoomHandler == null)}");
         }
     }
 
@@ -71,50 +51,25 @@ namespace FOVFix
             if (__instance.gameObject.name == "OpticCratePanel") Plugin.FovController.OpticPanel = __instance;
         }
     }
+#pragma warning restore SPT0013
 
 
-    //can use to control scope zoom, affects both reticle and scope FOV. Not sure if it's worth it though considering how inconsistent FOV is between different scopes
-    public class ScopeZoomPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return typeof(ScopeZoomHandler).GetMethod("method_4");
-        }
-
-        [PatchPostfix]
-        private static void Patch(ScopeZoomHandler __instance, SightComponent ___sightComponent_0, ref float ___float_1, ref float ___float_2)
-        {
-            /*
-                        float scrollDelta = Input.mouseScrollDelta.y * Plugin.test4.Value;
-                        if (scrollDelta != 0f)
-                        {
-                            HandleZoomInput(scrollDelta);
-                        }
-                        float zoom = Mathf.Clamp(Plugin.test1.Value, __instance.Single_1, __instance.Single_0); //
-                        ___float_1 = zoom;
-                        ___float_2 = zoom;
-                        ___sightComponent_0.ScopeZoomValue = zoom;
-                        __instance.method_9();
-            */
-
-            //Logger.LogWarning($"possible scope zoom: {Plugin.FovController.CurrentScopeFOV} , real scope zoom: {___sightComponent_0.ScopeZoomValue}");
-        }
-    }
-
-    //allows bigger base FOV range in settings
+    //allows bigger base FOV range in settings. The slider gets its limits as constants from GameSettingsTab.ShowFieldOfView
     public class FovRangePatch : ModulePatch
     {
+        private const string FOV_SETTING_KEY = "Settings/Game/FieldOfView";
+
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(GameSettingsTab).GetMethod("Show");
+            return AccessTools.Method(typeof(SettingFloatSlider), nameof(SettingFloatSlider.BindTo), new[] { typeof(GameSetting<int>), typeof(int), typeof(int) });
         }
 
-        [PatchPostfix]
-        private static void PostFix(NumberSlider ____fov, GameSettingsClass gameSettings)
+        [PatchPrefix]
+        private static void Prefix(GameSetting<int> setting, ref int minValue, ref int maxValue)
         {
-#pragma warning disable CS0618 // Type or member is obsolete
-            SettingsTab.BindNumberSliderToSetting(____fov, gameSettings.FieldOfView, FovController.MinFOV, FovController.MaxFOV);
-#pragma warning restore CS0618 // Type or member is obsolete
+            if (setting == null || setting.Key != FOV_SETTING_KEY) return;
+            minValue = FovController.MinFOV;
+            maxValue = FovController.MaxFOV;
         }
     }
 
@@ -123,8 +78,9 @@ namespace FOVFix
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(GameSettingsClass.CG_Ctor).GetMethod("method_0");
-            // subclass of this class: Bsg.GameSettings.GameSetting<Boolean> GClass????::StreamerModeEnabled
+            //the lambda GameSettingsGroup's constructor clamps FieldOfView with, x => Mathf.Clamp(x, 50, 75).
+            //The number in the name can change with a game update: _1 is HeadBobbing (float), _2 is RagfairLinesCount (5 to 100)
+            return AccessTools.Method(typeof(GameSettingsClass.__c), nameof(GameSettingsClass.__c.__ctor_b__41_0));
         }
 
         [PatchPostfix]
@@ -137,24 +93,8 @@ namespace FOVFix
     //Required to prevent bugs and issues with my modifications to FOV when using freelook
     public class FreeLookPatch : ModulePatch
     {
-        private static FieldInfo resetLookField;
-        private static FieldInfo mouseLookControlField;
-        private static FieldInfo isResettingLookField;
-        private static FieldInfo setResetedLookNextFrameField;
-        private static FieldInfo isLookingField;
-        private static FieldInfo horizontalField;
-        private static FieldInfo verticalField;
-
         protected override MethodBase GetTargetMethod()
         {
-            resetLookField = AccessTools.Field(typeof(Player), "_resetLook");
-            mouseLookControlField = AccessTools.Field(typeof(Player), "_mouseLookControl");
-            isResettingLookField = AccessTools.Field(typeof(Player), "_isResettingLook");
-            setResetedLookNextFrameField = AccessTools.Field(typeof(Player), "_setResetedLookNextFrame");
-            isLookingField = AccessTools.Field(typeof(Player), "_isLooking");
-            horizontalField = AccessTools.Field(typeof(Player), "_horizontal");
-            verticalField = AccessTools.Field(typeof(Player), "_vertical");
-
             return typeof(Player).GetMethod("Look", BindingFlags.Instance | BindingFlags.Public);
         }
 
@@ -163,15 +103,16 @@ namespace FOVFix
         {
             Player.FirearmController fc = __instance.HandsController as Player.FirearmController;
             if (fc == null || !__instance.IsYourPlayer) return true;
+            //cutscene player, has its own much tighter look limits
+            if (__instance is NarratePlayer) return true;
 
-            bool _resetLook = (bool)resetLookField.GetValue(__instance);
-            bool mouseLookControl = (bool)mouseLookControlField.GetValue(__instance);
-            bool isResettingLook = (bool)isResettingLookField.GetValue(__instance);
-            bool _setResetedLookNextFrame = (bool)setResetedLookNextFrameField.GetValue(__instance);
-            bool isLooking = (bool)isLookingField.GetValue(__instance);
+            bool _resetLook = __instance._resetLook;
+            bool mouseLookControl = __instance._mouseLookControl;
+            bool isResettingLook = __instance._isResettingLook;
+            bool _setResetedLookNextFrame = __instance._setResetedLookNextFrame;
 
-            float _horizontal = (float)horizontalField.GetValue(__instance);
-            float _vertical = (float)verticalField.GetValue(__instance);
+            float _horizontal = __instance._horizontal;
+            float _vertical = __instance._vertical;
 
             bool isAiming = __instance.HandsController != null && __instance.HandsController.IsAiming && !__instance.IsAI;
             EFTHardSettings instance = EFTHardSettings.Instance;
@@ -186,56 +127,56 @@ namespace FOVFix
             {
                 mouse_LOOK_VERTICAL_LIMIT.y = 0f;
             }
-            horizontalField.SetValue(__instance, Mathf.Clamp(_horizontal - deltaLookY, horizontalLimit.x, horizontalLimit.y));
-            verticalField.SetValue(__instance, Mathf.Clamp(_vertical + deltaLookX, mouse_LOOK_VERTICAL_LIMIT.x, mouse_LOOK_VERTICAL_LIMIT.y));
+            __instance._horizontal = Mathf.Clamp(_horizontal - deltaLookY, horizontalLimit.x, horizontalLimit.y);
+            __instance._vertical = Mathf.Clamp(_vertical + deltaLookX, mouse_LOOK_VERTICAL_LIMIT.x, mouse_LOOK_VERTICAL_LIMIT.y);
             float x2 = (_vertical > 0f) ? (_vertical * (1f - _horizontal / horizontalLimit.y * (_horizontal / horizontalLimit.y))) : _vertical;
             if (_setResetedLookNextFrame)
             {
-                isResettingLookField.SetValue(__instance, false);
-                setResetedLookNextFrameField.SetValue(__instance, false);
+                __instance._isResettingLook = false;
+                __instance._setResetedLookNextFrame = false;
             }
             if (_resetLook)
             {
-                mouseLookControlField.SetValue(__instance, false);
-                resetLookField.SetValue(__instance, false);
-                isResettingLookField.SetValue(__instance, true);
+                __instance._mouseLookControl = false;
+                __instance._resetLook = false;
+                __instance._isResettingLook = true;
                 deltaLookY = 0f;
                 deltaLookX = 0f;
             }
             if (Math.Abs(deltaLookY) >= 1E-45f && Math.Abs(deltaLookX) >= 1E-45f)
             {
-                mouseLookControlField.SetValue(__instance, true);
+                __instance._mouseLookControl = true;
             }
             if (!mouseLookControl && withReturn)
             {
                 if (Mathf.Abs(_horizontal) > 0.01f)
                 {
-                    horizontalField.SetValue(__instance, Mathf.Lerp(_horizontal, 0f, Time.deltaTime * 15f));
+                    __instance._horizontal = Mathf.Lerp(_horizontal, 0f, Time.deltaTime * 15f);
                 }
                 else
                 {
-                    horizontalField.SetValue(__instance, 0f);
+                    __instance._horizontal = 0f;
                 }
                 if (Mathf.Abs(_vertical) > 0.01f)
                 {
-                    verticalField.SetValue(__instance, Mathf.Lerp(_vertical, 0f, Time.deltaTime * 15f));
+                    __instance._vertical = Mathf.Lerp(_vertical, 0f, Time.deltaTime * 15f);
                 }
                 else
                 {
-                    verticalField.SetValue(__instance, 0f);
+                    __instance._vertical = 0f;
                 }
             }
             if (!isResettingLook && _horizontal != 0f && _vertical != 0f)
             {
-                isLookingField.SetValue(__instance, true);
+                __instance._isLooking = true;
             }
             else
             {
-                isLookingField.SetValue(__instance, false);
+                __instance._isLooking = false;
             }
             if (_horizontal == 0f && _vertical == 0f)
             {
-                setResetedLookNextFrameField.SetValue(__instance, true);
+                __instance._setResetedLookNextFrame = true;
             }
             __instance.HeadRotation = new Vector3(x2, _horizontal, 0f);
             __instance.ProceduralWeaponAnimation.SetHeadRotation(__instance.HeadRotation);
@@ -246,16 +187,11 @@ namespace FOVFix
     //Everything related to camera to scope distance, smoothing, etc.
     public class LerpCameraPatch : ModulePatch
     {
-        private static FieldInfo _playerField;
-        private static FieldInfo _fcField;
-
         private static float _yPos = 0f;
         private static float _collsionCameraSpeed = 1f;
 
         protected override MethodBase GetTargetMethod()
         {
-            _playerField = AccessTools.Field(typeof(FirearmController), "_player");
-            _fcField = AccessTools.Field(typeof(ProceduralWeaponAnimation), "_firearmController");
             return typeof(EFT.Animations.ProceduralWeaponAnimation).GetMethod("LerpCamera", BindingFlags.Instance | BindingFlags.Public);
         }
 
@@ -275,15 +211,11 @@ namespace FOVFix
         }
 
         [PatchPrefix]
-        private static bool Prefix(EFT.Animations.ProceduralWeaponAnimation __instance, float dt, float ____overweightAimingMultiplier,
-            float ____aimingSpeed, float ____aimSwayStrength, Player.ValueBlender
-            ____aimSwayBlender, Vector3 ____aimSwayDirection, Vector3 ____headRotationVec,
-            Player.ValueBlenderDelay ____tacticalReload, Quaternion ____cameraIdenity,
-            Quaternion ____rotationOffset)
+        private static bool Prefix(EFT.Animations.ProceduralWeaponAnimation __instance, float dt)
         {
-            FirearmController firearmController = (FirearmController)_fcField.GetValue(__instance);
+            FirearmController firearmController = __instance._firearmController;
             if (firearmController == null) return true;
-            Player player = (Player)_playerField.GetValue(firearmController);
+            Player player = firearmController._player;
             if (player != null && player.IsYourPlayer && firearmController.Weapon != null)
             {
                 //collision isn't ported to Stance-Overhaul, no equivalent yet
@@ -297,11 +229,13 @@ namespace FOVFix
                 bool isDoingLeftShoulder = CommonLibCompat.IsLeftShoulder || __instance.InLeftStance;
                 float leftShoulderZOffset = GetLeftShoulderZoffset(treatAsPistol, isDoingLeftShoulder);
                 bool isAiming = __instance.IsAiming;
+                //the game treats the camera as not aiming while blindfiring
+                bool isCameraAiming = isAiming && Mathf.Abs(__instance.BlindfireBlender.Target) < 1f;
 
                 //_collsionCameraSpeed stays 1 until collision is ported
                 //_collsionCameraSpeed = isColliding ? 0f : Mathf.Lerp(_collsionCameraSpeed, 1f, collsionCameraSpeed);
 
-                float headBob = Singleton<SettingsManager>.Instance.Game.Settings.HeadBobbing;
+                float headBob = __instance.HeadBobbing;
                 Vector3 localPosition = __instance.HandsContainer.CameraTransform.localPosition;
                 float localX = localPosition.x;
                 float localY = localPosition.y;
@@ -333,12 +267,14 @@ namespace FOVFix
                 float yUnAimBaseMulti = treatAsPistol ? Plugin.PistolUnAimSpeedY.Value : Plugin.RifleUnAimSpeedY.Value;
                 float zUnAimBaseMulti = treatAsPistol ? Plugin.PistolUnAimSpeedZ.Value : Plugin.RifleUnAimSpeedZ.Value;
 
-                float baseXYSpeed = ____aimingSpeed * __instance.CameraSmoothBlender.Value * ____overweightAimingMultiplier;
-                float aimSpeedModifier = Mathf.Pow(____aimingSpeed, 0.6f);
+                //AimingLerpSpeed = _aimingSpeed * CameraSmoothBlender.Value * _overweightAimingMultiplier * the weapon's own aim-in multiplier
+                float aimingSpeed = __instance._aimingSpeed;
+                float aimSpeedModifier = Mathf.Pow(aimingSpeed, 0.6f);
+                float weaponUnAimMulti = __instance.WeaponAiming.Enable ? __instance._aimingOutSpeedMultiplier.Invoke() : 1f;
 
-                float aimFactorX = isAiming ? baseXYSpeed * xAimBaseMulti : xUnAimBaseMulti * ____aimingSpeed;
-                float aimFactorY = isAiming ? baseXYSpeed * yAimBaseMulti : yUnAimBaseMulti * ____aimingSpeed;
-                float aimFactorZ = isAiming ? (1f + __instance.HandsContainer.HandsPosition.GetRelative().y * 100f + __instance.TurnAway.Position.y * 10f) * zAimBaseMulti * aimSpeedModifier : zUnAimBaseMulti * aimSpeedModifier;
+                float aimFactorX = isCameraAiming ? __instance.AimingLerpSpeed * xAimBaseMulti : xUnAimBaseMulti * aimingSpeed * weaponUnAimMulti;
+                float aimFactorY = isCameraAiming ? __instance.AimingLerpSpeed * yAimBaseMulti : yUnAimBaseMulti * aimingSpeed * weaponUnAimMulti;
+                float aimFactorZ = isCameraAiming ? (1f + __instance.HandsContainer.HandsPosition.GetRelative().y * 100f + __instance.TurnAway.Position.y * 10f) * zAimBaseMulti * aimSpeedModifier : zUnAimBaseMulti * aimSpeedModifier;
 
                 float targetX = Mathf.Lerp(localX, camX, smoothTime * aimFactorX * _collsionCameraSpeed);
                 float targetY = Mathf.Lerp(localY, camY, smoothTime * aimFactorY * _collsionCameraSpeed);
@@ -346,12 +282,12 @@ namespace FOVFix
 
                 Vector3 newLocalPosition = new Vector3(targetX, targetY, targetZ) + __instance.HandsContainer.CameraPosition.GetRelative();
 
-                if (____aimSwayStrength > 0f)
+                if (__instance._aimSwayStrength > 0f)
                 {
-                    float blendValue = ____aimSwayBlender.Value;
-                    if (isAiming && blendValue > 0f)
+                    float blendValue = __instance._aimSwayBlender.Value;
+                    if (isCameraAiming && blendValue > 0f)
                     {
-                        __instance.HandsContainer.SwaySpring.ApplyVelocity(____aimSwayDirection * blendValue);
+                        __instance.HandsContainer.SwaySpring.ApplyVelocity(__instance._aimSwayDirection * blendValue);
                     }
                 }
 
@@ -359,9 +295,10 @@ namespace FOVFix
 
                 __instance.HandsContainer.CameraTransform.localPosition = new Vector3(newLocalPosition.x, _yPos, newLocalPosition.z);
                 Quaternion animatedRotation = __instance.HandsContainer.CameraAnimatedFP.localRotation * __instance.HandsContainer.CameraAnimatedTP.localRotation;
-                __instance.HandsContainer.CameraTransform.localRotation = Quaternion.Lerp(____cameraIdenity, animatedRotation, headBob * (1f - ____tacticalReload.Value)) * Quaternion.Euler(__instance.HandsContainer.CameraRotation.Get() + ____headRotationVec) * ____rotationOffset;
+                __instance.HandsContainer.CameraTransform.localRotation = Quaternion.Lerp(__instance._cameraIdenity, animatedRotation, headBob * (1f - __instance._tacticalReload.Value)) * Quaternion.Euler(__instance.HandsContainer.CameraRotation.Get() + __instance._headRotationVec) * __instance._rotationOffset;
                 __instance.AddHandRecoilRotateToCamera(dt);
                 __instance.HandsContainer.CameraTransform.localEulerAngles += __instance.Shootingg.CurrentRecoilEffect.GetCameraRotationRecoil() + __instance.Shootingg.CurrentRecoilEffect.WeaponRecoilEffect.GetCameraRotationRecoil();
+                __instance.HandsContainer.CameraTransform.localEulerAngles += __instance.WeaponAiming.GetCameraRotation();
 
                 //hud fov
                 //this won't apply if doing the realism weapon to camera stuff, camera needs to be able to move to adjust to it
@@ -375,94 +312,122 @@ namespace FOVFix
 
     public class PwaWeaponParamsPatch : ModulePatch
     {
-        private static FieldInfo _playerField;
-        private static FieldInfo _fcField;
-
         protected override MethodBase GetTargetMethod()
         {
-            _playerField = AccessTools.Field(typeof(FirearmController), "_player");
-            _fcField = AccessTools.Field(typeof(ProceduralWeaponAnimation), "_firearmController");
             return typeof(EFT.Animations.ProceduralWeaponAnimation).GetMethod("OnAimOrPoseChanged", BindingFlags.Instance | BindingFlags.Public);
         }
 
         [PatchPostfix]
         private static void PatchPostfix(ref EFT.Animations.ProceduralWeaponAnimation __instance)
         {
-            FirearmController firearmController = (FirearmController)_fcField.GetValue(__instance);
+            FirearmController firearmController = __instance._firearmController;
             if (firearmController == null) return;
-            Player player = (Player)_playerField.GetValue(firearmController);
+            Player player = firearmController._player;
             if (player != null && player.IsYourPlayer)
             {
-                //cloned weapon appears here
-
                 Plugin.FovController.IsPistol = firearmController.Weapon.WeapClass == "pistol";
-                Plugin.FovController.WeapId = firearmController.Weapon.Id;
+                Plugin.FovController.WeapId = Utils.GetPersistentWeaponId(player, firearmController.Weapon);
                 Plugin.FovController.CurrentWeapon = firearmController.Weapon;
                 Plugin.FovController.ChangeMainCamFOV();
             }
         }
     }
 
-    //TODO: this doesn't set FOV scale on new raid
     //changes FOV Scale of the player model, how the player model is rendered
-    public class CalculateScaleValueByFovPatch : ModulePatch
+    public static class PlayerFovScale
     {
-        protected override MethodBase GetTargetMethod()
+        public static void Apply(float scale)
         {
-            return typeof(Player).GetMethod("SetCompensationScale");
+            Player player = Singleton<GameWorld>.Instance?.MainPlayer;
+            if (player != null) Apply(player, scale);
         }
 
-        // Token: 0x0600815C RID: 33116 RVA: 0x001CE203 File Offset: 0x001CC403
-        public static void SetCompensationScale(float scale)
+        public static void Apply(Player player, float scale)
         {
-            Player? player = Singleton<GameWorld>.Instance?.MainPlayer;
-            if (player == null) return;
-
+            player._ribcageScaleCompensated = scale;
             player.RibcageScaleCurrentTarget = scale;
-            player.RibcageScaleCurrent = player.RibcageScaleCurrentTarget;
+            player.RibcageScaleCurrent = scale;
             player.ProceduralWeaponAnimation.ResetFovAdjustments(player);
             player.ProceduralWeaponAnimation.SetFovParams(scale);
         }
 
-        public static void CalculateScaleValueByFov()
+        //back to the scale the game works out from the FOV setting
+        public static void Restore()
         {
-            float? fov = Singleton<SettingsManager>.Instance?.Game?.Settings?.FieldOfView;
-            if (!fov.HasValue) return;
+            Player player = Singleton<GameWorld>.Instance?.MainPlayer;
+            if (player == null) return;
 
-            float compenstatedValue = Mathf.InverseLerp(50f, 75f, fov.Value);
-            float compensationScale = Mathf.Lerp(1f, 0.65f, compenstatedValue);
+            player.CalculateScaleValueByFov(player.ProceduralWeaponAnimation.FieldOfView);
+            player.SetCompensationScale(true);
+        }
+    }
 
-            SetCompensationScale(compensationScale);
+    //only runs when the FOV setting changes, the game's other calls to it are inlined. SetFovParamsPatch and LocalSceneFovPatch cover those
+    public class SetCompensationScalePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(Player), nameof(Player.SetCompensationScale));
         }
 
         [PatchPrefix]
-        public static bool Prefix(Player __instance)
+        private static bool Prefix(Player __instance)
         {
-            if (__instance.IsYourPlayer && Plugin.EnableFovScaleFix.Value)
-            {
-                float scale = Plugin.FovScale.Value;
-                SetCompensationScale(scale);
-                return false;
-            }
-            return true;
+            if (!Plugin.EnableFovScaleFix.Value || !__instance.IsYourPlayer) return true;
+            PlayerFovScale.Apply(__instance, Plugin.FovScale.Value);
+            return false;
+        }
+    }
+
+    //every place that sets the scale ends up here
+    public class SetFovParamsPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.SetFovParams));
+        }
+
+        [PatchPrefix]
+        private static void Prefix(ProceduralWeaponAnimation __instance, ref float scale)
+        {
+            if (!Plugin.EnableFovScaleFix.Value) return;
+            Player player = Singleton<GameWorld>.Instance?.MainPlayer;
+            if (player != null && player.ProceduralWeaponAnimation?.Pointer == __instance.Pointer) scale = Plugin.FovScale.Value;
+        }
+    }
+
+    //the game works out your player's scale from the FOV setting again every frame here
+    public class LocalSceneFovPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(Player), nameof(Player.EnqueueLocalSceneFovPlayer));
+        }
+
+        [PatchPostfix]
+        private static void PatchPostfix(Player player)
+        {
+            if (!Plugin.EnableFovScaleFix.Value || player == null || !player.IsYourPlayer) return;
+
+            float scale = Plugin.FovScale.Value;
+            //the target is 1 instead while compensation is off, e.g. when opening a door
+            if (player.RibcageScaleCurrentTarget == player._ribcageScaleCompensated) player.RibcageScaleCurrentTarget = scale;
+            player._ribcageScaleCompensated = scale;
         }
     }
 
     //BSG changed the 3rd person ADS animation. It's enabled for 1st person too for some reason, making ADS camera movement janky.
     public class SetPlayerAimingPatch : ModulePatch
     {
-        private static FieldInfo _playerField;
-
         protected override MethodBase GetTargetMethod()
         {
-            _playerField = AccessTools.Field(typeof(FirearmController), "_player");
             return AccessTools.Method(typeof(Player.FirearmController), "SetAim", new[] { typeof(bool) });
         }
 
         [PatchPostfix]
         public static void PatchPostfix(Player.FirearmController __instance, bool value)
         {
-            var player = (Player)_playerField.GetValue(__instance);
+            Player player = __instance._player;
             if (player.IsYourPlayer && player.ProceduralWeaponAnimation.PointOfView == EPointOfView.FirstPerson)
             {
                 player.MovementContext.PlayerAnimator.SetAiming(false);
