@@ -127,8 +127,17 @@ namespace FOVFix
         }
 
 
+        void Start() => AutoOffset.ScopeOffset.Start();
+
+        void OnDestroy()
+        {
+            Application.onBeforeRender -= OpticWindow.OnBeforeRender;
+            AutoOffset.ScopeOffset.Shutdown();
+        }
+
         void Update()
         {
+            AutoOffset.ScopeOffset.Update();
             FovController.ControllerUpdate();
         }
 
@@ -215,6 +224,7 @@ namespace FOVFix
                      HighADSMulti = Config.Bind<float>(adsFOV, "High Magnification ADS FOV Multi", 1f, new ConfigDescription("Multiplier For The FOV Change When ADSing. Lower Multi = Lower FOV So More Zoom.", new AcceptableValueRange<float>(0.4f, 1.3f), new ConfigurationManagerAttributes { Order = 2 }));
                      RangeFinderADSMulti = Config.Bind<float>(adsFOV, "Range Finder ADS FOV Multi", 1f, new ConfigDescription("Multiplier For The FOV Change When ADSing. Lower Multi = Lower FOV So More Zoom.", new AcceptableValueRange<float>(0.4f, 1.3f), new ConfigurationManagerAttributes { Order = 1 }));
          */
+            AutoOffset.ScopeOffset.Bind(Config, cameraPostiion);
             CameraIncreaseOffset = Config.Bind(cameraPostiion, "Increase Camera Offset Key", new KeyboardShortcut(KeyCode.KeypadMultiply), new ConfigDescription("", null, new ConfigurationManagerAttributes { Order = 60 }));
             CameraDecreaseOffset = Config.Bind(cameraPostiion, "Decrease Camera Offset Key", new KeyboardShortcut(KeyCode.KeypadDivide), new ConfigDescription("", null, new ConfigurationManagerAttributes { Order = 60 }));
             OpticPosOffset = Config.Bind<float>(cameraPostiion, "Optic Camera Distance Offset", -0.015f, new ConfigDescription("Distance Of The Camera To Optics When ADSed. Lower = Closer To Optic. With Optic Window Projection On, This Changes How Much Of The Scope's View You See, Not The Zoom.",new AcceptableValueRange<float>(-0.2f, 0.2f), new ConfigurationManagerAttributes { Order = 1 }));

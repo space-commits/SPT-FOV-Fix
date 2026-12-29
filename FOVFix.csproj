@@ -18,6 +18,10 @@
   </Target>
 
   <ItemGroup>
+    <EmbeddedResource Include="src\AutoOffset\Shaders\scopescan.bundle" LogicalName="FOVFix.ScopeScan.bundle" />
+    <Reference Include="$(ManagedDir)UnityEngine.AssetBundleModule.dll">
+      <Private>false</Private>
+    </Reference>
     <Reference Include="$(BepInExDir)plugins\spt\spt-reflection.dll">
       <Private>false</Private>
     </Reference>

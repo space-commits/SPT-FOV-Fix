@@ -376,6 +376,7 @@ namespace FOVFix
                 float camY = __instance._vCameraTarget.y;
                 float camZ = SetBaseCamZOffset(isAiming, __instance._vCameraTarget.z, treatAsPistol, isOptic);
 
+                camZ = AutoOffset.ScopeOffset.Resolve(__instance, firearmController, isAiming, isOptic, camZ);
                 camZ = isAiming ? camZ + leftShoulderZOffset : camZ;
                 camZ = isAiming && isMachinePistol ? camZ + (-0.1f) : camZ;
                 camZ = isAiming ? camZ + Plugin.FovController.ScrollCameraOffset : camZ;

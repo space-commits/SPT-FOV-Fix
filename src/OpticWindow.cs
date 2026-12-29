@@ -69,6 +69,7 @@ namespace FOVFix
             _block.SetVector(ScalesId, _originalScales);
             _block.SetVector(ShiftsId, _originalShifts);
             _lens.SetPropertyBlock(_block, ImageMaterialIndex);
+            AutoOffset.ImagePlane.Release();
             _lens = null;
         }
 
@@ -141,6 +142,7 @@ namespace FOVFix
                 _originalShifts = shifts;
             }
             lens.GetPropertyBlock(_block, ImageMaterialIndex);
+            AutoOffset.ImagePlane.Compose(lens, mainCamera, _block, scale, shift, ref scales, ref shifts);
             _block.SetVector(ScalesId, new Vector4(scale, scales.y, scales.z, scales.w));
             _block.SetVector(ShiftsId, new Vector4(shift, shifts.y, shifts.z, shifts.w));
             lens.SetPropertyBlock(_block, ImageMaterialIndex);

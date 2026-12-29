@@ -1,0 +1,57 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+// Batch-mode entry for build-shader.ps1. Compiles the scope shader with
+// the game's own Unity version (2022.3.43f1) and writes one asset bundle.
+public static class BuildScopeScan
+{
+    private const string ShaderPath = "Assets/ScopeScan.shader";
+    private const string ShaderName = "FOVFix/ScopeScan";
+    private static readonly string BundleName = "scopescan.bundle";
+
+    public static void Run()
+    {
+        int code = 1;
+        try
+        {
+            string output = Environment.GetEnvironmentVariable("SCOPE_SCAN_DIR");
+            if (string.IsNullOrEmpty(output)) throw new InvalidOperationException("SCOPE_SCAN_DIR is not set.");
+            Directory.CreateDirectory(output);
+            AssetDatabase.ImportAsset(ShaderPath, ImportAssetOptions.ForceUpdate);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
+            if (shader == null) throw new InvalidOperationException("Shader did not import: " + ShaderPath);
+            foreach (var message in ShaderUtil.GetShaderMessages(shader))
+                Debug.Log("[FOVFix] shader message: " + message.severity + " " + message.message + " (" + message.platform + " line " + message.line + ")");
+            if (ShaderUtil.ShaderHasError(shader)) throw new InvalidOperationException("Shader has compile errors.");
+
+            var builds = new[] { new AssetBundleBuild { assetBundleName = BundleName, assetNames = new[] { ShaderPath } } };
+            var manifest = BuildPipeline.BuildAssetBundles(output, builds,
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode | BuildAssetBundleOptions.ForceRebuildAssetBundle,
+                BuildTarget.StandaloneWindows64);
+            if (manifest == null) throw new InvalidOperationException("Asset bundle build failed.");
+
+            // Load it the same way the plugin does and find the shader by name.
+            AssetBundle.UnloadAllAssetBundles(true);
+            var loaded = AssetBundle.LoadFromMemory(File.ReadAllBytes(Path.Combine(output, BundleName)));
+            if (loaded == null) throw new InvalidOperationException("Built bundle cannot be loaded.");
+            try
+            {
+                bool found = false;
+                foreach (var candidate in loaded.LoadAllAssets<Shader>())
+                    if (candidate.name == ShaderName) found = true;
+                if (!found) throw new InvalidOperationException("Built bundle does not expose " + ShaderName);
+            }
+            finally { loaded.Unload(true); }
+            Debug.Log("[FOVFix] bundle loads from memory and exposes " + ShaderName);
+            Debug.Log("[FOVFix] built " + Path.Combine(output, BundleName) + " with Unity " + Application.unityVersion);
+            code = 0;
+        }
+        catch (Exception error)
+        {
+            Debug.LogError("[FOVFix] " + error);
+        }
+        EditorApplication.Exit(code);
+    }
+}
